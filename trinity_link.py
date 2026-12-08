@@ -532,3 +532,223 @@ def sync_calibre(db, folder=DEFAULT_FOLDER, prefs_id=None, load_book=None, progr
         except Exception as e:
             r.skipped.append('%s: %s' % (os.path.basename(path), e))
     return r
+
+
+# ---------- reading places over KOSync (the same server the readers use) ----------
+
+class KoSync:
+    """KOReader progress-sync client. The password is never stored: only its md5, as KOSync uses."""
+
+    def __init__(self, server, user, key, timeout=10):
+        self.base, self.user, self.key, self.timeout = server.rstrip('/'), user, key, timeout
+
+    def _call(self, method, path, body=None):
+        import urllib.request, urllib.error
+        req = urllib.request.Request(self.base + path, method=method,
+                                     data=json.dumps(body).encode('utf-8') if body is not None else None)
+        req.add_header('Accept', 'application/vnd.koreader.v1+json')
+        req.add_header('x-auth-user', self.user)
+        req.add_header('x-auth-key', self.key)
+        if body is not None:
+            req.add_header('Content-Type', 'application/json')
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                return r.status, r.read().decode('utf-8', 'replace')
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode('utf-8', 'replace')
+
+    def auth(self):
+        code, _ = self._call('GET', '/users/auth')
+        if code in (200, 401):
+            return code == 200
+        raise IOError('Login check failed: HTTP %d' % code)
+
+    def get(self, doc):
+        code, body = self._call('GET', '/syncs/progress/' + doc)
+        if code != 200:
+            raise IOError("Couldn't fetch position: HTTP %d" % code)
+        j = json.loads(body or '{}')
+        return j if j.get('progress') else None
+
+    def put(self, doc, progress, percentage, device, device_id):
+        code, body = self._call('PUT', '/syncs/progress', {
+            'document': doc, 'progress': progress, 'percentage': percentage, 'device': device, 'device_id': device_id})
+        if code != 200:
+            raise IOError("Couldn't send position: HTTP %d" % code)
+
+
+def password_key(password):
+    return hashlib.md5(password.encode('utf-8')).hexdigest()
+
+
+def split_cfi(cfi):
+    """epubcfi(/6/2/4/1:10) -> (spine index 2, '/2/4/1:10'); assertions like [id] are dropped."""
+    m = re.match(r'^epubcfi\((/\d+)(/[^)]*)\)$', re.sub(r'\[[^\]]*]', '', cfi or ''))
+    if not m:
+        return None, None
+    local = re.match(r'^(/[\d/]+(?::\d+)?)', m.group(2))
+    return int(m.group(1)[1:]) // 2 - 1, local.group(1) if local else None
+
+
+class Place:
+    """A reading place in one Calibre book: chapter index + flat text offset (exactly comparable)."""
+
+    def __init__(self, chapter, offset):
+        self.chapter, self.offset = chapter, offset
+
+    def key(self):
+        return (self.chapter.index, self.offset)
+
+
+def calibre_place(cb, cfi):
+    index, local = split_cfi(cfi)
+    if index is None or not local or not 0 <= index < len(cb.book.chapters):
+        return None
+    chapter = cb.book.chapters[index]
+    off = cfi_to_offset(chapter, local)
+    return Place(chapter, off) if off is not None else None
+
+
+def remote_place(cb, xp):
+    chapter, _ = cb.chapter_for_xp(xp)
+    if chapter is None:
+        return None
+    off = xp_to_offset(chapter, xp, cb.slots(chapter))
+    return Place(chapter, off) if off is not None else None
+
+
+def place_xpointer(cb, place):
+    frag = cb.doc_fragment(place.chapter)
+    if frag is None:
+        return None
+    return offset_to_xp(place.chapter, frag, place.offset, cb.slots(place.chapter)) or \
+        offset_to_xp(place.chapter, frag, place.offset, cb.slots(place.chapter), end=True)
+
+
+def place_fraction(cb, place):
+    """0..1 over the book's text, for KOReader's percentage display (readers recompute their own)."""
+    sizes = [len(c.text) for c in cb.book.chapters]
+    total = sum(sizes) or 1
+    return round((sum(sizes[:place.chapter.index]) + place.offset) / total, 4)
+
+
+def place_cfi(place):
+    return place.chapter.full_cfi(min(place.offset, max(0, len(place.chapter.text) - 1)))
+
+
+def _has_calibre_position(db, book_id, path):
+    try:
+        from calibre_plugins.frankenboox.reader_bridge import _viewer_sidecar_path
+    except ImportError:
+        from reader_bridge import _viewer_sidecar_path
+    try:
+        from calibre.db.constants import EBOOK_VIEWER_USER
+        if list(db.get_last_read_positions(book_id, fmt='EPUB', user=EBOOK_VIEWER_USER)):
+            return True
+        if db.annotations_map_for_book(book_id, 'EPUB', user_type='local', user='viewer').get('last-read'):
+            return True
+        return os.path.exists(_viewer_sidecar_path(path))
+    except Exception:
+        return False
+
+
+class PlaceResult:
+    def __init__(self):
+        self.got, self.sent, self.same = 0, 0, 0
+        self.changes, self.problems = [], []
+
+    def summary(self):
+        s = 'Calibre reading places: %d moved here, %d sent, %d already in sync' % (self.got, self.sent, self.same)
+        if self.changes:
+            s += '\n  ' + '\n  '.join(self.changes[:12])
+        if self.problems:
+            s += '\n  Problems: ' + '; '.join(self.problems[:5])
+        return s
+
+
+def sync_places(db, ks, device_id, extra_ids=None, load_book=None, progress=lambda s: None, dry_run=False, only=None):
+    """Farthest place wins between Calibre and the KOSync server, book by book, exact positions only.
+    dry_run: change nothing, just list what would move. only: book ids to act on (from a dry run)."""
+    if load_book is None:
+        try:
+            from calibre_plugins.frankenboox.reader_bridge import load_book
+        except ImportError:
+            from reader_bridge import load_book
+    try:
+        from calibre_plugins.frankenboox.library_push import calibre_position
+        from calibre_plugins.frankenboox.reader_bridge import _write_sidecar_resume
+    except ImportError:
+        from library_push import calibre_position
+        from reader_bridge import _write_sidecar_resume
+    r = PlaceResult()
+    extra = {}
+    for doc, (book_id, path) in (extra_ids or {}).items():
+        extra.setdefault(book_id, []).append(doc)
+    r.plan = []
+    for book_id in db.all_book_ids():
+        if only is not None and book_id not in only:
+            continue
+        if 'EPUB' not in (db.formats(book_id) or ()):
+            continue
+        path = db.format_abspath(book_id, 'EPUB')
+        if not path:
+            continue
+        ids = doc_ids_for_name(os.path.basename(path)) + [d for d in extra.get(book_id, []) if d not in doc_ids_for_name(os.path.basename(path))]
+        title = db.field_for('title', book_id)
+        try:
+            doc, remote = ids[0], None
+            for d in ids:
+                remote = ks.get(d)
+                if remote:
+                    doc = d
+                    break
+            has_local = _has_calibre_position(db, book_id, path)
+            if not remote and not has_local:
+                continue
+            progress('Reading places: ' + title)
+            cb = CalibreBook(load_book(path), path)
+            local = None
+            if has_local:
+                try:
+                    local = calibre_place(cb, calibre_position(db, book_id, path)['cfi'])
+                except ValueError:
+                    local = None
+            there = remote_place(cb, remote['progress']) if remote else None
+            if local is None and there is None:
+                continue
+            if there is not None and (local is None or there.key() > local.key()):
+                if dry_run:
+                    r.plan.append(book_id); r.got += 1
+                    r.changes.append('move %s to %d%% (from %s)' % (title, place_fraction(cb, there) * 100, remote.get('device') or 'another device'))
+                    continue
+                when = datetime.fromtimestamp(remote.get('timestamp') or time.time(), timezone.utc)
+                applied, _ = _write_sidecar_resume(path, {'calibre_cfi': place_cfi(there)}, when.isoformat(),
+                                                   current_position=calibre_position(db, book_id, path) if local else None)
+                if applied:
+                    # The library's own index too (book list progress, the content server's reader).
+                    from calibre.db.constants import EBOOK_VIEWER_DEVICE, EBOOK_VIEWER_USER
+                    db.set_last_read_position(book_id, 'EPUB', user=EBOOK_VIEWER_USER, device=EBOOK_VIEWER_DEVICE,
+                                              cfi=place_cfi(there), epoch=when.timestamp(), pos_frac=place_fraction(cb, there))
+                if applied:
+                    r.got += 1
+                    r.changes.append('moved %s to %d%% (from %s)' % (title, place_fraction(cb, there) * 100,
+                                                                     remote.get('device') or 'another device'))
+                else:
+                    r.same += 1
+            elif local is not None and (there is None or local.key() > there.key()):
+                xp = place_xpointer(cb, local)
+                if not xp:
+                    r.problems.append(title + ": Calibre's place has no text to point at")
+                    continue
+                if dry_run:
+                    r.plan.append(book_id); r.sent += 1
+                    r.changes.append('send %s (%d%%)' % (title, place_fraction(cb, local) * 100))
+                    continue
+                ks.put(doc, xp, place_fraction(cb, local), 'Calibre', device_id)
+                r.sent += 1
+                r.changes.append('sent %s (%d%%)' % (title, place_fraction(cb, local) * 100))
+            else:
+                r.same += 1
+        except Exception as e:
+            r.problems.append('%s: %s' % (title, e))
+    return r

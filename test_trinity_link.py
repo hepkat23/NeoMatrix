@@ -99,3 +99,46 @@ class TrinityLinkTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class KoSyncClientTest(unittest.TestCase):
+    def setUp(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        store = self.store = {}
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def _send(self, code, obj):
+                b = json.dumps(obj).encode(); self.send_response(code); self.end_headers(); self.wfile.write(b)
+            def do_GET(self):
+                if self.headers['x-auth-key'] != T.password_key('pw'):
+                    return self._send(401, {'message': 'Unauthorized'})
+                if self.path == '/users/auth':
+                    return self._send(200, {'authorized': 'OK'})
+                self._send(200, store.get(self.path.rsplit('/', 1)[1], {}))
+            def do_PUT(self):
+                b = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                store[b['document']] = b; self._send(200, {'timestamp': 1})
+        self.srv = HTTPServer(('127.0.0.1', 0), H)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = 'http://127.0.0.1:%d' % self.srv.server_address[1]
+
+    def tearDown(self):
+        self.srv.shutdown(); self.srv.server_close()
+
+    def test_login_and_round_trip(self):
+        ks = T.KoSync(self.base, 'me', T.password_key('pw'))
+        self.assertTrue(ks.auth())
+        self.assertFalse(T.KoSync(self.base, 'me', T.password_key('wrong')).auth())
+        self.assertIsNone(ks.get('doc'))
+        ks.put('doc', '/body/DocFragment[2]/body/p[3]/text().5', 0.25, 'Calibre', 'ABC')
+        got = ks.get('doc')
+        self.assertEqual((got['progress'], got['percentage'], got['device']), ('/body/DocFragment[2]/body/p[3]/text().5', 0.25, 'Calibre'))
+
+    def test_password_is_hashed_like_koreader(self):
+        self.assertEqual(T.password_key('pw'), __import__('hashlib').md5(b'pw').hexdigest())
+
+    def test_split_cfi(self):
+        self.assertEqual(T.split_cfi('epubcfi(/6/2/4/1:10)'), (2, '/2/4/1:10'))
+        self.assertEqual(T.split_cfi('epubcfi(/4[ch1]/2/4[x]/1:3)'), (1, '/2/4/1:3'))
+        self.assertEqual(T.split_cfi('nonsense'), (None, None))

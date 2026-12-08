@@ -1,4 +1,4 @@
-NeoMatrix 1.5.0 — BOOX reading data in Calibre
+NeoMatrix 1.6.0 — BOOX reading data in Calibre
 
 INSTALL
 Install the plugin ZIP in Calibre: Preferences > Plugins > Load plugin from file.
@@ -210,6 +210,12 @@ kept in step by Syncthing). No USB. Highlights land on the exact characters;
 each is checked against its quoted text, and books are matched by file name,
 then by quote. Deletes made in Calibre or on a reader carry over. Tested on
 14 books and 127 highlights from a HiBreak (KOReader) and a Go Color 7 Gen II.
+
+1.6.0 renames the button to Sync with readers (Wi-Fi) and adds reading places:
+farthest place wins between Calibre and your KOSync server (the one KOReader and
+Trinity use), exact to the character. You see the list of changes and confirm
+before anything moves. The password is typed once and only its md5 hash is
+saved, as KOSync itself does. Login: More > Reading-place sync login.
 
 LICENCE AND PUBLIC PREVIEW
 Original NeoMatrix code: GPL-3.0-only; see LICENSE.txt and NOTICE.txt.

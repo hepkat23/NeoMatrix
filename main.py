@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from qt.core import (
     QAbstractItemView, QDialog, QFileDialog, QHBoxLayout, QLabel, QMessageBox,
     QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QTabWidget,
-    QTextEdit, QWidget, QHeaderView, QPainter, QPen, QColor, Qt, QMenu
+    QTextEdit, QWidget, QHeaderView, QPainter, QPen, QColor, Qt, QMenu, QInputDialog, QLineEdit
 )
 from calibre.utils.config import JSONConfig
 from calibre_plugins.frankenboox.integration import ensure_columns, integrate_with_reader as integrate, RestartRequired
@@ -525,9 +525,9 @@ class FrankenDialog(QDialog):
         self.collect_btn.clicked.connect(self.sync_direct)
         self.archive_btn.clicked.connect(self.archive)
         buttons.addWidget(self.collect_btn)
-        self.trinity_btn = QPushButton('Sync highlights (Wi-Fi)')
+        self.trinity_btn = QPushButton('Sync with readers (Wi-Fi)')
         self.trinity_btn.setMinimumHeight(36)
-        self.trinity_btn.setToolTip('Two-way highlight sync with your readers through the Trinity shared folder (~/Trinity). No USB needed.')
+        self.trinity_btn.setToolTip('Highlights through the Trinity shared folder (~/Trinity) and reading places through your KOSync server, both ways. No USB needed.')
         self.trinity_btn.clicked.connect(self.sync_trinity)
         buttons.addWidget(self.trinity_btn)
         self.tools_btn = QPushButton('More…')
@@ -537,6 +537,7 @@ class FrankenDialog(QDialog):
         self.tools_menu.addAction('Saved reading data', self.browse_archive)
         self.tools_menu.addAction('BOOX cleanup…', self.storage_cleanup)
         self.tools_menu.addAction('Restore a reading-position backup…', self.restore_reading_position)
+        self.tools_menu.addAction('Reading-place sync login…', self.trinity_login)
         self.tools_menu.addSeparator()
         advanced = self.tools_menu.addMenu('Advanced')
         advanced.addAction('Integrate saved data (all books)', self.integrate_saved)
@@ -566,21 +567,82 @@ class FrankenDialog(QDialog):
         lay.addWidget(self.summary)
         close_btn = QPushButton('Close'); close_btn.clicked.connect(self.accept); lay.addWidget(close_btn)
 
+    def trinity_login(self):
+        """Ask for the KOSync server and login. Only the password's md5 is kept (what KOSync sends)."""
+        from calibre_plugins.frankenboox.trinity_link import KoSync, password_key
+        server, ok = QInputDialog.getText(self, 'Reading-place sync', 'KOSync server (the one your readers use):',
+                                          QLineEdit.EchoMode.Normal, prefs.get('kosync_server') or 'http://localhost:8080')
+        if not ok or not server.strip():
+            return False
+        user, ok = QInputDialog.getText(self, 'Reading-place sync', 'Username:', QLineEdit.EchoMode.Normal, prefs.get('kosync_user') or '')
+        if not ok or not user.strip():
+            return False
+        password, ok = QInputDialog.getText(self, 'Reading-place sync', 'Password (only its hash is saved):', QLineEdit.EchoMode.Password)
+        if not ok or not password:
+            return False
+        key = password_key(password)
+        try:
+            good = KoSync(server.strip(), user.strip(), key).auth()
+        except Exception as error:
+            QMessageBox.warning(self, 'NeoMatrix', "Couldn't reach the sync server: " + str(error))
+            return False
+        if not good:
+            QMessageBox.warning(self, 'NeoMatrix', 'The server rejected that username or password.')
+            return False
+        prefs['kosync_server'], prefs['kosync_user'], prefs['kosync_key'] = server.strip(), user.strip(), key
+        return True
+
     def sync_trinity(self):
-        from calibre_plugins.frankenboox.trinity_link import sync_calibre, DEFAULT_FOLDER
-        if not os.path.isdir(DEFAULT_FOLDER):
-            self.summary.setText('<b>No Trinity folder.</b> Share the Trinity folder to ' + _html(DEFAULT_FOLDER) + ' with Syncthing first.')
-            return
+        from calibre_plugins.frankenboox.trinity_link import (sync_calibre, sync_places, match_books, NoteStore,
+                                                              KoSync, DEFAULT_FOLDER)
         if not prefs.get('trinity_device_id'):
             import uuid
             prefs['trinity_device_id'] = uuid.uuid4().hex
-        try:
-            result = run_background(self, 'Syncing highlights with your readers…',
-                                    lambda status: sync_calibre(self.db, DEFAULT_FOLDER, prefs['trinity_device_id'], progress=status))
-        except Exception as error:
-            self.summary.setText('<b>Highlight sync stopped.</b> ' + _html(str(error)))
+        device_id = prefs['trinity_device_id']
+        lines = []
+        # Highlights, through the Syncthing-shared folder.
+        if os.path.isdir(DEFAULT_FOLDER):
+            try:
+                notes = run_background(self, 'Syncing highlights with your readers…',
+                                       lambda status: sync_calibre(self.db, DEFAULT_FOLDER, device_id, progress=status))
+                lines.append(notes.summary())
+            except Exception as error:
+                lines.append('Highlight sync stopped: ' + str(error))
+        else:
+            lines.append('Highlights skipped: no Trinity folder at ' + DEFAULT_FOLDER + ' (share it with Syncthing).')
+        # Reading places, through the KOSync server.
+        if not prefs.get('kosync_key') and not self.trinity_login():
+            lines.append('Reading places skipped: no sync login.')
+            self.summary.setText(_html('\n'.join(lines)).replace('\n', '<br>'))
             return
-        self.summary.setText(_html(result.summary()).replace('\n', '<br>'))
+        ks = KoSync(prefs['kosync_server'], prefs['kosync_user'], prefs['kosync_key'])
+        try:
+            def preview(status):
+                extra = match_books(self.db, NoteStore(DEFAULT_FOLDER)) if os.path.isdir(DEFAULT_FOLDER) else {}
+                return extra, sync_places(self.db, ks, device_id, extra, progress=status, dry_run=True)
+            extra, plan = run_background(self, 'Comparing reading places with the sync server…', preview)
+        except Exception as error:
+            lines.append('Reading-place sync stopped: ' + str(error))
+            self.summary.setText(_html('\n'.join(lines)).replace('\n', '<br>'))
+            return
+        if plan.plan:
+            box = QMessageBox(QMessageBox.Icon.Question, 'NeoMatrix — reading places',
+                              'Farthest place wins. Apply these changes?\n\n' + '\n'.join(plan.changes[:40]) +
+                              ('\n…and %d more' % (len(plan.changes) - 40) if len(plan.changes) > 40 else ''),
+                              QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+            if box.exec() == QMessageBox.StandardButton.Yes:
+                try:
+                    done = run_background(self, 'Syncing reading places…',
+                                          lambda status: sync_places(self.db, ks, device_id, extra, progress=status,
+                                                                     only=set(plan.plan)))
+                    lines.append(done.summary())
+                except Exception as error:
+                    lines.append('Reading-place sync stopped: ' + str(error))
+            else:
+                lines.append('Reading places: nothing changed (you said no).')
+        else:
+            lines.append(plan.summary())
+        self.summary.setText(_html('\n'.join(lines)).replace('\n', '<br>'))
 
     def accept(self):
         if not getattr(self, '_sync_busy', False):

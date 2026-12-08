@@ -72,6 +72,8 @@ See [README.txt](README.txt) for technical details and the full change history.
 
 ## Recent changes
 
+- **1.6.0:** **Sync with readers (Wi-Fi)** now also syncs reading places with your
+  KOSync server, farthest place wins, exact positions. You confirm the list first.
 - **1.5.0:** **Sync highlights (Wi-Fi)** — two-way highlights and notes with
   KOReader and NeoReader through the Trinity reader app's
   shared Syncthing folder (`~/Trinity`). No USB. Exact positions, checked
