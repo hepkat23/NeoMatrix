@@ -525,6 +525,11 @@ class FrankenDialog(QDialog):
         self.collect_btn.clicked.connect(self.sync_direct)
         self.archive_btn.clicked.connect(self.archive)
         buttons.addWidget(self.collect_btn)
+        self.trinity_btn = QPushButton('Sync highlights (Wi-Fi)')
+        self.trinity_btn.setMinimumHeight(36)
+        self.trinity_btn.setToolTip('Two-way highlight sync with your readers through the Trinity shared folder (~/Trinity). No USB needed.')
+        self.trinity_btn.clicked.connect(self.sync_trinity)
+        buttons.addWidget(self.trinity_btn)
         self.tools_btn = QPushButton('More…')
         self.tools_btn.setMaximumWidth(140)
         self.tools_menu = QMenu(self)
@@ -560,6 +565,22 @@ class FrankenDialog(QDialog):
         self.summary.setWordWrap(True)
         lay.addWidget(self.summary)
         close_btn = QPushButton('Close'); close_btn.clicked.connect(self.accept); lay.addWidget(close_btn)
+
+    def sync_trinity(self):
+        from calibre_plugins.frankenboox.trinity_link import sync_calibre, DEFAULT_FOLDER
+        if not os.path.isdir(DEFAULT_FOLDER):
+            self.summary.setText('<b>No Trinity folder.</b> Share the Trinity folder to ' + _html(DEFAULT_FOLDER) + ' with Syncthing first.')
+            return
+        if not prefs.get('trinity_device_id'):
+            import uuid
+            prefs['trinity_device_id'] = uuid.uuid4().hex
+        try:
+            result = run_background(self, 'Syncing highlights with your readers…',
+                                    lambda status: sync_calibre(self.db, DEFAULT_FOLDER, prefs['trinity_device_id'], progress=status))
+        except Exception as error:
+            self.summary.setText('<b>Highlight sync stopped.</b> ' + _html(str(error)))
+            return
+        self.summary.setText(_html(result.summary()).replace('\n', '<br>'))
 
     def accept(self):
         if not getattr(self, '_sync_busy', False):

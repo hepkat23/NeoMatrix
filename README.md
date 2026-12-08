@@ -72,6 +72,10 @@ See [README.txt](README.txt) for technical details and the full change history.
 
 ## Recent changes
 
+- **1.5.0:** **Sync highlights (Wi-Fi)** — two-way highlights and notes with
+  KOReader and NeoReader through the Trinity reader app's
+  shared Syncthing folder (`~/Trinity`). No USB. Exact positions, checked
+  against each quote; deletes carry over.
 - **1.4.19:** start a book elsewhere (e.g. KOReader), open it once on BOOX, and
   Sync can send your position even though BOOX is still on the cover and the
   book has no BOOX highlights. Verified on the Go Color 7 Gen II only.

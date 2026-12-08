@@ -1,4 +1,4 @@
-NeoMatrix 1.4.19 — BOOX reading data in Calibre
+NeoMatrix 1.5.0 — BOOX reading data in Calibre
 
 INSTALL
 Install the plugin ZIP in Calibre: Preferences > Plugins > Load plugin from file.
@@ -203,6 +203,13 @@ are refused, every observed BOOX position must still agree with the rule and
 the EPUB's chapter bounds, and the result must round-trip to the exact CFI.
 Sync now treats an image-only cover as the start of the book and offers the
 Calibre position as a push instead of skipping it.
+
+1.5.0 adds Sync highlights (Wi-Fi): two-way highlight and note sync with
+KOReader and NeoReader through the Trinity app's shared folder (~/Trinity,
+kept in step by Syncthing). No USB. Highlights land on the exact characters;
+each is checked against its quoted text, and books are matched by file name,
+then by quote. Deletes made in Calibre or on a reader carry over. Tested on
+14 books and 127 highlights from a HiBreak (KOReader) and a Go Color 7 Gen II.
 
 LICENCE AND PUBLIC PREVIEW
 Original NeoMatrix code: GPL-3.0-only; see LICENSE.txt and NOTICE.txt.
