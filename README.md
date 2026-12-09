@@ -34,6 +34,27 @@ you why. It does not guess progress from a percentage.
 - Device position changes and explicit cleanup operations create recovery backups.
   Normal Sync does not delete book records or ebook files.
 
+## Sync with readers (Wi-Fi) — preview
+
+For highlights and reading places with KOReader and NeoReader, without a cable.
+It needs the Trinity reader app on your devices (not public yet), a KOSync
+server for reading places (the one KOReader's Progress sync uses), and the
+Trinity folder shared with Syncthing at `~/Trinity` on this computer.
+
+1. Close the books in Calibre's viewer.
+2. Open **NeoMatrix → Sync with readers (Wi-Fi)**.
+3. First time only: enter the KOSync server, username and password. Only the
+   password's md5 hash is saved, as KOSync itself sends. Change it later in
+   **More → Reading-place sync login**.
+4. Highlights and notes sync both ways straight away. Deleting one in Calibre or
+   on a reader removes it everywhere.
+5. Reading places: NeoMatrix lists what would move (farthest place wins) and
+   changes nothing until you say Yes.
+
+Books are matched by file name, then by highlighted text. Positions are exact
+(checked against each highlight's text); a highlight that can't be placed in
+your copy of the book is listed, not guessed. EPUB only.
+
 ## Public preview: compatibility limits
 
 Hardware tests used a BOOX Go Color 7 Gen II running Android 13 and Calibre on
