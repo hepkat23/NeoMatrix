@@ -100,6 +100,8 @@ See [README.txt](README.txt) for technical details and the full change history.
 
 ## Recent changes
 
+- **1.6.3:** books at 98% or more on both sides count as finished: no more
+  nudging over the last page.
 - **1.6.2:** Sync with readers (Wi-Fi) compares reading places in under a minute
   instead of half an hour.
 - **1.6.1:** the window explains both Sync buttons. Checked on Calibre 9.20.

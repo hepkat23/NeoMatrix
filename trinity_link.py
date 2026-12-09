@@ -577,6 +577,9 @@ class KoSync:
             raise IOError("Couldn't send position: HTTP %d" % code)
 
 
+FINISHED = 0.98  # at or past this, a book counts as finished: both sides there = in sync
+
+
 def password_key(password):
     return hashlib.md5(password.encode('utf-8')).hexdigest()
 
@@ -715,6 +718,10 @@ def sync_places(db, ks, device_id, extra_ids=None, load_book=None, progress=lamb
                     local = None
             there = remote_place(cb, remote['progress']) if remote else None
             if local is None and there is None:
+                continue
+            if there is not None and local is not None and \
+                    place_fraction(cb, there) >= FINISHED and place_fraction(cb, local) >= FINISHED:
+                r.same += 1  # both finished: don't nudge over the last page or two
                 continue
             if there is not None and (local is None or there.key() > local.key()):
                 if dry_run:
