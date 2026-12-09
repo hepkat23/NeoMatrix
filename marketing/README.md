@@ -1,6 +1,6 @@
 # Launch kit
 
-Copy-paste posts, one per venue. You post; nothing here has been posted.
+Copy-paste posts, one per venue. Where else to go (incl. the academic crowd): [venues.md](venues.md). You post; nothing here has been posted.
 Do them in this order, roughly a day apart, so you can answer replies.
 
 | # | Venue | Product | File |
