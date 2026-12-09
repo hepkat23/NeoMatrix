@@ -11,6 +11,13 @@ Research from Dec 2026. Ranked by how much each place is worth to you, not by si
 | KOReader GitHub Discussions | The KOReader devs and power users | Already drafted (Tank) |
 | Hacker News, "Show HN" | The open e-reader crowd shows up for this (Free Ink hit 157 comments in July 2026). One shot, so make it a good one: post on a weekday US morning. | Lead with Tank (the AI-in-context angle travels further than "Calibre plugin") |
 
+### More places for BOOX, Calibre and KOReader users
+
+- **r/ereader, r/ereaders, r/kobo, r/Kindle:** a lot of KOReader users are Kobo or jailbroken-Kindle owners. Tank's plugin answers on those devices by itself, so lead with that.
+- **BOOX Facebook groups** ("Onyx Boox Users" and the per-model groups): older, less techy, and they love a step-by-step guide. Post the r/Onyx_Boox draft with the screenshots.
+- **KOReader's chat** (Gitter/Matrix, linked from the KOReader GitHub README): drop the link once after the GitHub Discussion goes up, not before.
+- **Calibre's own bug tracker / Kovid:** don't. The MobileRead plugin thread is the official route.
+
 ## Tier 2: academics (the crowd you want)
 
 **Where they are:** the Zotero forums. Long-running threads there, like *"E-Reader or E-Paper Tablet & Zotero"* and *"Zotero & Boox Annotation Synchronization Issues"*, are full of BOOX owners complaining about exactly the gap you're filling:
