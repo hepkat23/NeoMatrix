@@ -1,4 +1,4 @@
-NeoMatrix 1.6.0 — BOOX reading data in Calibre
+NeoMatrix 1.6.1 — BOOX reading data in Calibre
 
 INSTALL
 Install the plugin ZIP in Calibre: Preferences > Plugins > Load plugin from file.
@@ -216,6 +216,9 @@ farthest place wins between Calibre and your KOSync server (the one KOReader and
 Trinity use), exact to the character. You see the list of changes and confirm
 before anything moves. The password is typed once and only its md5 hash is
 saved, as KOSync itself does. Login: More > Reading-place sync login.
+
+1.6.1: the window's help text explains both buttons (USB Sync and Sync with
+readers over Wi-Fi). Checked on Calibre 9.20.
 
 LICENCE AND PUBLIC PREVIEW
 Original NeoMatrix code: GPL-3.0-only; see LICENSE.txt and NOTICE.txt.

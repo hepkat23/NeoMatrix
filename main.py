@@ -509,9 +509,9 @@ class FrankenDialog(QDialog):
         lay = QVBoxLayout(self)
         note = QLabel(
             '<b>NeoMatrix v' + version + '</b><br>'
-            'Close your books, connect BOOX by USB, then press <b>Sync</b>. '
-            'Sync keeps your farthest reading position when it can match the book. '
-            'You’ll be asked before positions are sent to BOOX.'
+            'Close your books first. <b>Sync</b>: connect BOOX by USB. '
+            '<b>Sync with readers (Wi-Fi)</b>: highlights and reading places with KOReader and NeoReader '
+            'through Trinity, no cable. Farthest reading position wins, and you’re asked before positions move.'
         )
         note.setWordWrap(True)
         lay.addWidget(note)
@@ -562,7 +562,7 @@ class FrankenDialog(QDialog):
             self.table.setColumnWidth(col, width)
         lay.addWidget(self.table)
 
-        self.summary = QLabel('Connect BOOX, then press Sync.')
+        self.summary = QLabel('Connect BOOX and press Sync, or press Sync with readers (Wi-Fi).')
         self.summary.setWordWrap(True)
         lay.addWidget(self.summary)
         close_btn = QPushButton('Close'); close_btn.clicked.connect(self.accept); lay.addWidget(close_btn)
