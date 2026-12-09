@@ -499,7 +499,7 @@ def sync_calibre(db, folder=DEFAULT_FOLDER, prefs_id=None, load_book=None, progr
     for doc, (book_id, path) in sorted(matches.items(), key=lambda x: x[1][1]):
         progress('Trinity highlights: ' + os.path.basename(path))
         try:
-            cb = CalibreBook(load_book(path), path)
+            cb = CalibreBook(load_book(path, neo_paths=False), path)
             r.books += 1
             annots = db.annotations_map_for_book(book_id, 'EPUB', user_type='local', user='viewer').get('highlight', [])
             local, uuids = {}, {}
@@ -706,7 +706,7 @@ def sync_places(db, ks, device_id, extra_ids=None, load_book=None, progress=lamb
             if not remote and not has_local:
                 continue
             progress('Reading places: ' + title)
-            cb = CalibreBook(load_book(path), path)
+            cb = CalibreBook(load_book(path, neo_paths=False), path)
             local = None
             if has_local:
                 try:

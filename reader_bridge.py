@@ -95,7 +95,7 @@ def utf16(text):
 
 
 class Chapter:
-    def __init__(self, name, index, root, position_root=None):
+    def __init__(self, name, index, root, position_root=None, neo_paths=True):
         self.name, self.index, self.root = name, index, root
         self.parts = []
         # Each text slot records a DOM-compatible CFI and flattened text interval.
@@ -128,6 +128,10 @@ class Chapter:
             out.append(ch); positions.append(i)
         self.normalized, self.positions = ''.join(out), positions
         self.paths = {}
+        if not neo_paths:
+            # Only NeoReader's xpath conventions need the tables below, and they are
+            # slow on long chapters. Text, CFIs and quotes work without them.
+            return
         body = next((el for el in root if tag(el) == 'body'), root)
         # NeoReader counts whitespace DOM nodes and includes the document's
         # html step. Keep that source tree separate from Calibre's normalized tree;
@@ -307,7 +311,7 @@ class Book:
         return None
 
 
-def load_book(path):
+def load_book(path, neo_paths=True):
     from calibre.ebooks.oeb.iterator.book import extract_book
     from calibre.srv.render_book import SimpleContainer, create_cover_page, ensure_body
     from calibre.utils.logging import default_log
@@ -328,7 +332,7 @@ def load_book(path):
             for child in tuple(root):
                 if isinstance(child.tag,str) and tag(child) not in ('head','body'):
                     root.remove(child)
-            chapters.append(Chapter(name,i,root,position_root))
+            chapters.append(Chapter(name,i,root,position_root,neo_paths))
         manifest = {el.get('id'):container.href_to_name(el.get('href'), container.opf_name)
                     for el in container.opf.xpath('//*[local-name()="manifest"]/*[local-name()="item"]')}
         ids = {ident:names.index(name) for ident,name in manifest.items() if name in names}

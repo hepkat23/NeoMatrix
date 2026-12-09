@@ -100,6 +100,8 @@ See [README.txt](README.txt) for technical details and the full change history.
 
 ## Recent changes
 
+- **1.6.2:** Sync with readers (Wi-Fi) compares reading places in under a minute
+  instead of half an hour.
 - **1.6.1:** the window explains both Sync buttons. Checked on Calibre 9.20.
 - **1.6.0:** **Sync with readers (Wi-Fi)** now also syncs reading places with your
   KOSync server, farthest place wins, exact positions. You confirm the list first.

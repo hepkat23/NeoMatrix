@@ -1,4 +1,4 @@
-NeoMatrix 1.6.1 — BOOX reading data in Calibre
+NeoMatrix 1.6.2 — BOOX reading data in Calibre
 
 INSTALL
 Install the plugin ZIP in Calibre: Preferences > Plugins > Load plugin from file.
@@ -240,6 +240,10 @@ saved, as KOSync itself does. Login: More > Reading-place sync login.
 
 1.6.1: the window's help text explains both buttons (USB Sync and Sync with
 readers over Wi-Fi). Checked on Calibre 9.20.
+
+1.6.2: Sync with readers (Wi-Fi) is much faster: comparing reading places took
+over half an hour on a 119-book library and now takes under a minute. It no
+longer builds NeoReader-only position tables it doesn't need.
 
 LICENCE AND PUBLIC PREVIEW
 Original NeoMatrix code: GPL-3.0-only; see LICENSE.txt and NOTICE.txt.
