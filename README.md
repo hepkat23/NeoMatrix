@@ -3,6 +3,13 @@
 A Calibre plugin for bringing BOOX NeoReader reading data into your library,
 and sending verified reading positions back over USB.
 
+<p align="center"><img src="docs/main-window.png" width="90%" alt="NeoMatrix window in Calibre: Sync over USB, or Sync with readers over Wi-Fi"></p>
+
+<p>
+  <img src="docs/saved-reading-data.png" width="49%" alt="Saved reading data: progress, highlights, bookmarks and handwriting per book, kept in Calibre">
+  <img src="docs/book-highlights.png" width="49%" alt="One book's BOOX highlights with chapter and page, stored in Calibre">
+</p>
+
 ## Download and install
 
 Download the latest **NeoMatrix_v*.zip** from the [releases page](https://github.com/hepkat23/NeoMatrix/releases/latest).
