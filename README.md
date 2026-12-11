@@ -1,5 +1,7 @@
 # NeoMatrix
 
+<img src="docs/neomatrix.jpg" alt="NeoMatrix" width="320">
+
 A Calibre plugin for bringing BOOX NeoReader reading data into your library,
 and sending verified reading positions back over USB.
 
@@ -100,6 +102,7 @@ See [README.txt](README.txt) for technical details and the full change history.
 
 ## Recent changes
 
+- **1.6.4:** NeoMatrix has its own toolbar icon.
 - **1.6.3:** books at 98% or more on both sides count as finished: no more
   nudging over the last page.
 - **1.6.2:** Sync with readers (Wi-Fi) compares reading places in under a minute

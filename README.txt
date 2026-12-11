@@ -1,4 +1,4 @@
-NeoMatrix 1.6.3 — BOOX reading data in Calibre
+NeoMatrix 1.6.4 — BOOX reading data in Calibre
 
 INSTALL
 Install the plugin ZIP in Calibre: Preferences > Plugins > Load plugin from file.
@@ -247,6 +247,8 @@ longer builds NeoReader-only position tables it doesn't need.
 
 1.6.3: a book at 98% or more on both sides counts as finished and in sync, so
 reading places aren't nudged back and forth over the last page or two.
+
+1.6.4: NeoMatrix has its own toolbar icon.
 
 LICENCE AND PUBLIC PREVIEW
 Original NeoMatrix code: GPL-3.0-only; see LICENSE.txt and NOTICE.txt.
